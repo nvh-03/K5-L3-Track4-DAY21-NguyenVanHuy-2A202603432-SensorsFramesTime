@@ -1,0 +1,43 @@
+{
+  "method": "NCC giữa yaw rate từ góc tường LiDAR và yaw rate odom dịch τ",
+  "grid_ms": [
+    -50.0,
+    250.0,
+    1.0
+  ],
+  "windows": {
+    "S3_with_start_stop": {
+      "window_s": [
+        16.4,
+        21.15
+      ],
+      "n_pairs": 45,
+      "tau_ms": 66.64649900613085,
+      "ncc_max": 0.993209347668419,
+      "ncc_min": 0.9380355616782257
+    },
+    "S3_steady_only": {
+      "window_s": [
+        17.75,
+        20.25
+      ],
+      "n_pairs": 25,
+      "tau_ms": 101.73970729750278,
+      "ncc_max": 0.3108856935546937,
+      "ncc_min": -0.3412163409332426
+    },
+    "S1_straight": {
+      "window_s": [
+        5.6,
+        10.7
+      ],
+      "n_pairs": 51,
+      "tau_ms": 159.9199233882905,
+      "ncc_max": 0.4438607762692116,
+      "ncc_min": -0.44953151689845156
+    }
+  },
+  "tau_xcorr_ms": 66.64649900613085,
+  "tau_estimate_tau_ms": 63.75,
+  "diff_ms": 2.8964990061308526
+}
