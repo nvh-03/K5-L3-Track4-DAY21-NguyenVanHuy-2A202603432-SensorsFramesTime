@@ -2,13 +2,47 @@
 
 Mã viết bằng Claude Code (khai báo trong `REFLECTION.md`). Số liệu lấy từ `results/stretch_*.json`.
 
-## ST1 · nuScenes-mini: chưa có kết quả
+## ST1 · nuScenes-mini: bù ego-motion khi chiếu LiDAR lên camera
 
-Khung mã đã viết xong ở `stretch/nuscenes_project.py`. Mỗi sample được chiếu hai lần:
-- (a) chỉ dùng ego pose lúc LiDAR đo;
-- (b) đi qua global rồi về ego pose lúc camera chụp (slide 49).
+**Dữ liệu và môi trường:**
+- nuScenes v1.0-mini, giấy phép CC BY-NC-SA 4.0, giải nén ở `D:/data/nuscenes`, ngoài repo nên không commit.
+- `nuscenes-devkit` 1.2.0 cài trong venv riêng `.venv-st1` (numpy 1.26), để không đổi numpy 2.4.6 đã ghim trong `.venv` của lab.
 
-Sau đó tính trung vị ‖uv_a − uv_b‖ và vẽ theo tốc độ xe. Mã **chưa chạy** vì chưa tải được dữ liệu v1.0-mini: muốn tải phải đăng ký tài khoản và đồng ý giấy phép trên trang nuScenes. Vì vậy chưa có `results/stretch_ST1.json` và chưa có số đo cho phần này.
+**Cách làm** (`stretch/nuscenes_project.py`): lấy sample ở giữa của mỗi scene trong 10 scene của bản mini. Mỗi sample chiếu điểm `LIDAR_TOP` lên `CAM_FRONT` hai lần:
+- (a) {LiDAR} → ego lúc LiDAR đo → coi luôn là ego lúc camera chụp → {CAM_FRONT}. Cách này bỏ qua chuyển động của xe.
+- (b) {LiDAR} → ego lúc LiDAR đo → global → ego lúc camera chụp → {CAM_FRONT}, đúng chuỗi ở slide 49.
+
+Sau đó tính trung vị ‖uv_a − uv_b‖ trên các điểm nằm trong ảnh ở cả hai cách. Tốc độ xe tính từ ego pose của frame LiDAR trước và sau.
+
+**Kết quả** (`results/stretch_ST1.json`, hình `results/stretch_ST1.png`):
+
+| Scene | Tốc độ (m/s) | Xe dời giữa hai mốc (m) | Xe quay (°) | Trung vị (px) | p95 (px) |
+|---|---|---|---|---|---|
+| scene-0553 | 0,00 | 0,000 | −0,001 | 0,04 | 0,05 |
+| scene-0757 | 0,01 | 0,000 | +0,001 | 0,23 | 0,30 |
+| scene-1100 | 0,02 | 0,001 | −0,024 | 0,69 | 0,85 |
+| scene-0103 | 2,43 | 0,085 | +0,014 | 2,81 | 10,50 |
+| scene-0061 | 4,38 | 0,154 | +0,439 | 11,73 | 30,58 |
+| scene-0916 | 4,84 | 0,165 | −0,275 | 8,80 | 24,80 |
+| scene-1094 | 6,97 | 0,262 | +0,067 | 12,14 | 34,45 |
+| scene-0655 | 7,78 | 0,275 | +0,060 | 9,44 | 35,97 |
+| scene-0796 | 12,03 | 0,419 | −0,003 | 15,68 | 50,16 |
+| scene-1077 | 12,96 | 0,461 | +0,024 | 20,37 | 65,74 |
+
+Đường thẳng khớp: **≈ 1,41 px cho mỗi m/s**, tương quan giữa tốc độ và độ chênh trung vị **r = 0,95**.
+
+**Nhận xét:**
+- **Camera và LiDAR không chụp cùng lúc.** Ở cả 10 sample, `CAM_FRONT` có timestamp sớm hơn `LIDAR_TOP` 33,9–37,3 ms. Trong khoảng đó xe dời một đoạn đúng bằng v·Δt, ví dụ scene-0796: 12,03 m/s × 0,035 s ≈ 0,42 m, khớp với độ dời đo từ ego pose (0,419 m). Bỏ qua độ dời này là cùng loại lỗi với khi quên τ trong lab.
+- **Độ chênh tăng theo tốc độ.** Xe đứng yên thì gần như 0 px (0,04–0,23 px). Ở 13 m/s, trung vị là 20 px và p95 là 66 px; các điểm gần xe lệch nhiều nhất. Vì vậy ở tốc độ đô thị trở lên bắt buộc phải bù ego-motion.
+- **Các điểm lệch khỏi đường thẳng là do xe đang rẽ**, giống đoạn S3 trong lab: phép xoay làm mọi điểm lệch như nhau, không giảm theo khoảng cách.
+  - scene-0061 chỉ chạy 4,4 m/s nhưng chênh 11,7 px, cao hơn scene-0655 chạy 7,8 m/s. Xe quay 0,439° trong 35 ms, ứng với f·Δψ = 1266 px × 0,439° ≈ 9,6 px, tức phần lớn độ chênh.
+  - scene-0916 quay −0,275° ≈ 6,0 px trên 8,8 px.
+  - scene-1100 gần như đứng yên nhưng xe hơi xoay −0,024° ≈ 0,5 px, khớp với 0,69 px đo được.
+- **Liên hệ với lab:** đây là bản dữ liệu thật của `project_center_at_camera_time` ở CP5. Chạy thẳng thì độ dịch giảm theo khoảng cách. Quay thì gây lệch đều trên cả ảnh, nên là trường hợp nhạy nhất với sai lệch thời gian.
+- **Giới hạn:**
+  - Chỉ có 10 sample, mỗi scene một sample.
+  - Phép đo chỉ dùng ego pose tại timestamp của cả vòng quét LiDAR, chưa tính thời điểm đo riêng của từng điểm (deskew).
+  - Tốc độ là trung bình giữa hai frame LiDAR liền kề.
 
 ## ST2 · Ước lượng τ bằng cross-correlation (không dùng camera)
 

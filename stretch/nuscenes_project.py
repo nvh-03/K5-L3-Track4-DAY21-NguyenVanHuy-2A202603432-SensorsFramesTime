@@ -105,6 +105,8 @@ def main() -> int:
             "dt_cam_minus_lidar_ms": (sd_c["timestamp"] - sd_l["timestamp"]) * 1e-3,
             "speed_mps": ego_speed(nusc, sd_l),
             "ego_shift_m": float(np.linalg.norm((inv_T(T_G_egoC) @ T_G_egoL)[:3, 3])),
+            # góc quay của xe giữa lúc LiDAR đo và lúc camera chụp (xoay không giảm theo khoảng cách)
+            "ego_yaw_deg": float(np.degrees(np.arctan2(*((inv_T(T_G_egoC) @ T_G_egoL)[[1, 0], 0])))),
             "n_points": int(both.sum()),
             "median_px": float(np.median(d)) if d.size else float("nan"),
             "p95_px": float(np.percentile(d, 95)) if d.size else float("nan"),
